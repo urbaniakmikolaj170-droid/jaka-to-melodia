@@ -25,12 +25,18 @@ s.on('disconnect',()=>{$('conn').style.display='block';$('buzz').disabled=true;$
 s.on('state',x=>{st=x;if(joined)draw()});
 function draw(){const me=team,o=1-team,t=st.teams[me];$('team').textContent=t.name;
  let m,on=false;
- if(st.phase!=='teams')m='Gra drużynowa zakończona – patrz na tablicę';
+ if(st.phase==='final'){const f=st.fin,R=f.res[f.turn];$('team').textContent=f.players[me].name;
+  if(f.turn!==me)m=f.turn===1&&me===0?'Twoja tura skończona – gra przeciwnik':'Gra przeciwnik – czekaj na swoją turę';
+  else if(R.state==='running'){m='SŁUCHAJ! Naciśnij STOP, gdy znasz odpowiedź';on=true}
+  else if(R.state==='stopped')m='Czas zatrzymany – odpowiadasz';
+  else if(R.state==='done')m='Twoja tura zakończona';
+  else m='Czekaj na START prowadzącego'}
+ else if(st.phase!=='teams')m='Koniec – patrz na tablicę';
  else if(st.state==='playing'){if(st.tried.includes(me)){m='Twoja odpowiedź była błędna'}else{on=true;m=st.tried.length?'DRUGA SZANSA – naciśnij!':'Słuchaj i naciśnij BUZZ!'}}
  else if(st.state==='answering')m=st.answering.team===me?'ODPOWIADASZ! ✔ Zgłoszono':'Odpowiada: '+st.teams[o].name;
  else if(st.state==='loading')m='Za chwilę start…';
  else if(st.state==='settled')m='Runda zakończona';
  else m='Czekaj na rozpoczęcie rundy';
- $('status').textContent=m;$('buzz').disabled=!on}
+ $('status').textContent=m;$('buzz').textContent=st.phase==='final'?'STOP':'BUZZ';$('buzz').disabled=!on}
 $('buzz').addEventListener('pointerdown',e=>{e.preventDefault();if($('buzz').disabled)return;$('buzz').disabled=true;$('status').textContent='Zgłoszono…';s.emit('p:buzz');if(navigator.vibrate)navigator.vibrate(60)});
 </script></body></html>
