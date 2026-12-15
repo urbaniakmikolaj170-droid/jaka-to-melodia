@@ -6,7 +6,7 @@
 button{font:inherit;color:#fff;border:0;border-radius:14px;padding:12px 20px;font-weight:800;cursor:pointer;background:#2c2c55}
 button:disabled{opacity:.35;cursor:not-allowed}.big{font-size:20px;padding:16px 26px}
 .glow{background:linear-gradient(90deg,#8a3cff,#1e6bff);box-shadow:0 0 30px #5a3cff88}.ok{background:#16a34a;box-shadow:0 0 24px #16a34a88}.no{background:#dc2626;box-shadow:0 0 24px #dc262688}
-input{font:inherit;background:#0c0c20;color:#fff;border:1px solid #3a3a70;border-radius:10px;padding:10px;width:100%}
+input,textarea{font:inherit;resize:vertical;background:#0c0c20;color:#fff;border:1px solid #3a3a70;border-radius:10px;padding:10px;width:100%}
 .hide{display:none!important}h1.logo{margin:0;font-size:clamp(28px,5vw,60px);text-align:center;background:linear-gradient(90deg,#ff5fa2,var(--gold),#5ad1ff);-webkit-background-clip:text;color:transparent;letter-spacing:.05em}
 .wrap{max-width:1100px;margin:auto;padding:24px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:800px){.grid{grid-template-columns:1fr}}
 .card{background:var(--card);border-radius:20px;padding:20px;border:1px solid #2e2e60}.card h2{margin-top:0}.card input{margin-bottom:8px}
@@ -87,14 +87,27 @@ for(const t of[0,1])$('p'+t).innerHTML=[1,2,3,4].map(i=>`<input id="pn${t}${i}" 
 /* ---- biblioteka (g = gra drużynowa, f = finał) ---- */
 const libF=[],LB={g:lib,f:libF},LT={g:'Piosenki do gry drużynowej',f:'Piosenki do finału (min. 7)'};
 $('libs').innerHTML=['g','f'].map(k=>`<div class="card" style="margin-top:20px"><h2>${LT[k]} <span class="tag" id="cnt${k}">0</span></h2>
- <div class="grid"><div><b>YouTube</b><p><input id="yurl${k}" placeholder="Wklej link do filmu z YouTube"></p><button onclick="addYT('${k}')">Dodaj piosenkę z YouTube</button> <span id="ymsg${k}"></span></div>
+ <div class="grid"><div><b>YouTube – wyszukiwarka</b><p><input id="ysq${k}" placeholder="Wpisz tytuł lub wykonawcę i naciśnij Enter" onkeydown="if(event.key==='Enter')searchYT('${k}')"></p><button onclick="searchYT('${k}')">Szukaj</button><div id="sres${k}"></div>
+ <p><b>YouTube – linki</b></p><p><textarea id="yurl${k}" rows="3" placeholder="Wklej jeden lub kilka linków (oddziel spacją lub Enterem)"></textarea></p><button onclick="addYT('${k}')">Dodaj piosenki z linków</button> <span id="ymsg${k}"></span></div>
  <div><b>Własne pliki (MP3, WAV, M4A, OGG)</b><p><input type="file" multiple accept=".mp3,.wav,.m4a,.ogg,audio/*" onchange="addFiles(this,'${k}')"></p></div></div><div id="lib${k}"></div></div>`).join('')+'<p style="opacity:.6;font-size:13px">Biblioteki są w pamięci przeglądarki prowadzącego – odświeżenie strony w trakcie gry wymaga ponownego dodania plików.</p>';
 function renderLib(k){const a=LB[k];$('cnt'+k).textContent=a.length;$('lib'+k).innerHTML=a.map((s,i)=>`<div class="song"><div>${s.type==='yt'?'▶ YouTube':'♪ Plik'} · <b>${esc(s.title)}</b> <small>${esc(s.artist||'')}</small> ${s.ok===true?'✅':s.ok===false?'❌ niedostępny':''}</div><div>${s.type==='yt'?`<button onclick="checkYT('${k}',${i})">Sprawdź</button> `:''}<button class="no" onclick="LB.${k}.splice(${i},1);renderLib('${k}')">Usuń</button></div></div>`).join('')||'<p style="opacity:.6">Brak utworów.</p>'}
 function ytId(u){const m=u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/)||(/^[\w-]{11}$/.test(u.trim())&&[0,u.trim()]);return m?m[1]:null}
-async function addYT(k){const id=ytId($('yurl'+k).value),a=LB[k],m=$('ymsg'+k);if(!id){m.textContent='Nie rozpoznano linku.';return}
- if(a.some(s=>s.id===id)){m.textContent='Ten film już jest w tej bibliotece.';return}
- let title='Film '+id,artist='';try{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));const j=await r.json();if(j.title)title=j.title;artist=j.author_name||''}catch(e){}
- a.push({type:'yt',id,title,artist});$('yurl'+k).value='';m.textContent='Dodano.';renderLib(k)}
+const SR={};
+async function ytMeta(id){try{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id)),j=await r.json();return{title:j.title||'Film '+id,artist:j.author_name||''}}catch(e){return{title:'Film '+id,artist:''}}}
+async function addYT(k){const a=LB[k],m=$('ymsg'+k),toks=$('yurl'+k).value.split(/[\s,;]+/).filter(Boolean);
+ const ids=[...new Set(toks.map(ytId).filter(Boolean))],bad=toks.length-toks.filter(ytId).length,fresh=ids.filter(id=>!a.some(s=>s.id===id));
+ if(!toks.length){m.textContent='Wklej przynajmniej jeden link.';return}
+ m.textContent='Dodaję…';const metas=await Promise.all(fresh.map(ytMeta));
+ fresh.forEach((id,i)=>a.push({type:'yt',id,...metas[i]}));renderLib(k);$('yurl'+k).value='';
+ m.textContent=`Dodano: ${fresh.length}`+(ids.length-fresh.length?`, już były: ${ids.length-fresh.length}`:'')+(bad?`, nierozpoznane: ${bad}`:'')}
+async function searchYT(k){const q=$('ysq'+k).value.trim(),box=$('sres'+k);if(!q)return;box.innerHTML='<p>Szukam…</p>';
+ try{const r=await fetch('/api/search?q='+encodeURIComponent(q)),j=await r.json();
+  if(j.error==='no_key'){box.innerHTML='<p style="color:#ffb454">Wyszukiwarka nie jest jeszcze włączona (brak klucza YT_API_KEY na serwerze). Na razie wklej linki.</p>';return}
+  if(j.error==='rate'){box.innerHTML='<p style="color:#ff7b8a">Za dużo wyszukiwań – poczekaj minutę.</p>';return}
+  if(j.error){box.innerHTML=`<p style="color:#ff7b8a">Błąd wyszukiwania: ${esc(j.message||j.error)}</p>`;return}
+  SR[k]=j.items;renderSR(k)}catch(e){box.innerHTML='<p style="color:#ff7b8a">Błąd wyszukiwania (brak połączenia z serwerem).</p>'}}
+function renderSR(k){$('sres'+k).innerHTML=(SR[k]||[]).map((s,i)=>{const has=LB[k].some(x=>x.id===s.id);return `<div class="song"><div style="display:flex;gap:10px;align-items:center"><img src="${esc(s.thumb||'')}" width="64" style="border-radius:8px"><div><b>${esc(s.title)}</b><br><small>${esc(s.artist)}</small></div></div><button class="${has?'':'ok'}" ${has?'disabled':''} onclick="addFound('${k}',${i})">${has?'Dodano':'Dodaj'}</button></div>`}).join('')||'<p>Brak wyników.</p>'}
+function addFound(k,i){const s=SR[k][i];if(LB[k].some(x=>x.id===s.id))return;LB[k].push({type:'yt',id:s.id,title:s.title,artist:s.artist});renderLib(k);renderSR(k)}
 function checkYT(k,i){const s=LB[k][i],m=$('ymsg'+k);if(!(window.YT&&YT.Player)){m.textContent='YouTube niedostępny (zablokowany lub się ładuje).';return}
  s.ok=null;m.textContent='Sprawdzam…';let done=false;const div=document.createElement('div');$('yt').appendChild(div);
  const fin=ok=>{if(done)return;done=true;s.ok=ok;m.textContent='';try{p.destroy()}catch(e){}renderLib(k)};
