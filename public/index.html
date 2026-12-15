@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><title>Jaka to melodia?</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin">
 <style>
 :root{--bg:#0b0b1a;--blue:#1e6bff;--red:#ff2d46;--gold:#ffc83d;--card:#15152e}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 20% 0,#2a1b5e,transparent 50%),radial-gradient(circle at 90% 100%,#0d3a6b,transparent 50%),var(--bg);color:#fff;font-family:system-ui,sans-serif}
@@ -28,7 +28,7 @@ input{font:inherit;background:#0c0c20;color:#fff;border:1px solid #3a3a70;border
 .pulse{animation:p 1s infinite}@keyframes p{50%{transform:scale(1.06)}}
 #join{position:fixed;inset:0;background:#000d;z-index:9;display:flex;align-items:center;justify-content:center;overflow:auto}
 .qr{background:#fff;border-radius:14px;padding:8px;width:240px;height:240px}.qr img{width:100%}
-#yt{position:fixed;right:0;bottom:0;width:200px;height:200px;opacity:.01;pointer-events:none;z-index:-1}
+#yt{position:fixed;right:0;bottom:0;width:220px;height:220px;opacity:.02;pointer-events:none}
 #end{text-align:center}#cf{position:fixed;inset:0;pointer-events:none;z-index:20}
 .tag{font-size:12px;background:#333;padding:2px 8px;border-radius:99px}
 </style></head><body>
@@ -80,7 +80,7 @@ input{font:inherit;background:#0c0c20;color:#fff;border:1px solid #3a3a70;border
 <script src="https://www.youtube.com/iframe_api"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
-const $=id=>document.getElementById(id);let lib=[],S=null,room=null,sel=null,recvAt=0,ytp=null,ytReady=false,cur=null;
+const $=id=>document.getElementById(id);let ytErr=null,lib=[],S=null,room=null,sel=null,recvAt=0,ytp=null,ytReady=false,cur=null;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 for(const t of[0,1])$('p'+t).innerHTML=[1,2,3,4].map(i=>`<input id="pn${t}${i}" value="${['Adam','Kuba','Michał','Bartek','Oskar','Filip','Kacper','Dawid'][t*4+i-1]}" maxlength="30">`).join('');
 /* ---- biblioteka ---- */
@@ -111,11 +111,11 @@ sock.on('cmd',c=>{if(c.type==='play')play(c.index);else if(c.type==='pause')paus
 function onYouTubeIframeAPIReady(){ytReady=true}
 function play(i){pause();cur=lib[i];if(!cur){emit('host:error');return}
  if(cur.type==='file'){const a=$('au');a.src=cur.url;a.currentTime=0;a.onplaying=()=>{a.onplaying=null;emit('host:began')};a.onerror=()=>emit('host:error');a.play().catch(()=>emit('host:error'))}
- else{if(!ytReady){emit('host:error');return}let began=false;
-  const ev={onStateChange:e=>{if(e.data===1&&!began){began=true;emit('host:began')}},onError:()=>emit('host:error')};
+ else{ytErr=null;if(!ytReady){ytErr='api';emit('host:error');return}let began=false;
+  const ev={onStateChange:e=>{if(e.data===1&&!began){began=true;emit('host:began')}},onError:e=>{ytErr=e.data;emit('host:error')}};
   if(ytp){ytp.destroy();ytp=null}$('yt').innerHTML='<div id="ytp"></div>';
-  ytp=new YT.Player('ytp',{width:200,height:200,videoId:cur.id,playerVars:{autoplay:1,controls:0,playsinline:1},events:{...ev,onReady:e=>e.target.playVideo()}});
-  setTimeout(()=>{if(!began&&S?.state==='loading')emit('host:error')},8000)}}
+  ytp=new YT.Player('ytp',{width:220,height:220,videoId:cur.id,playerVars:{autoplay:1,controls:0,playsinline:1,rel:0,enablejsapi:1,origin:location.origin},events:{...ev,onReady:e=>e.target.playVideo()}});
+  setTimeout(()=>{if(!began&&S?.state==='loading'){ytErr=ytErr||'brak startu (autoodtwarzanie?)';emit('host:error')}},12000)}}
 function pause(){$('au').onplaying=null;$('au').pause();try{ytp&&ytp.pauseVideo&&ytp.pauseVideo()}catch(e){}}
 function resume(){if(cur?.type==='file')$('au').play();else try{ytp.playVideo()}catch(e){}}
 /* ---- rysowanie ---- */
@@ -131,7 +131,7 @@ function draw(){if(!S)return;if(S.finished){showEnd();return}
  else if(st==='settled'&&L){if(L.kind==='correct'){m='✔ POPRAWNIE!';sub=`${S.teams[L.team].players[L.player].name} (${S.teams[L.team].name}) +${L.pts} pkt`}
   else if(L.kind==='wrong'){m='✘ BŁĘDNA ODPOWIEDŹ';sub='Koniec rundy – nikt nie zdobywa punktów'}
   else if(L.kind==='timeout'){m='⏱ CZAS MINĄŁ';sub='Nikt nie odpowiedział'}
-  else{m='Runda przerwana';sub=L.kind==='error'?'Błąd odtwarzania – spróbuj kolejnej rundy':''}}
+  else{m='Runda przerwana';sub=L.kind==='error'?'Błąd odtwarzania'+(ytErr?' (kod: '+ytErr+')':'')+' – spróbuj kolejnej rundy':''}}
  if(L?.kind==='wrong'&&!L.final&&st==='playing'){sub=`${S.teams[L.team].name} odpowiedziała błędnie – szansa dla: ${S.teams[L.second].name}`}
  $('msg').textContent=m;$('msg').className=st==='answering'?'pulse':'';$('sub').textContent=sub;
  const a=st==='answering';$('judge').innerHTML=a?`<button class="ok big" onclick="judge(true)">POPRAWNA ODPOWIEDŹ</button><button class="no big" onclick="judge(false)">BŁĘDNA ODPOWIEDŹ</button>`:'';
