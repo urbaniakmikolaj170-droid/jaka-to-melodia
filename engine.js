@@ -9,12 +9,13 @@ function shuffle(n) {
 }
 const clean = (s, d) => String(s ?? '').trim().slice(0, 30) || d;
 function createRoom(cfg, code) {
+  const size = Math.max(1, Math.min(5, (cfg.size | 0) || 4));
   const teams = [0, 1].map(t => ({
     name: clean(cfg.teams?.[t]?.name, `Drużyna ${t + 1}`),
-    players: [0, 1, 2, 3].map(p => ({ name: clean(cfg.teams?.[t]?.players?.[p], `Gracz ${p + 1}`), score: 0 }))
+    players: Array.from({ length: size }, (_, p) => ({ name: clean(cfg.teams?.[t]?.players?.[p], `Gracz ${p + 1}`), score: 0 }))
   }));
   const n = Math.max(0, Math.min(500, cfg.songCount | 0));
-  return { code, hostToken: crypto.randomBytes(16).toString('hex'), teams, songCount: n,
+  return { size, code, hostToken: crypto.randomBytes(16).toString('hex'), teams, songCount: n,
     order: shuffle(n), pos: 0, roundNo: 0, round: null, last: null, finished: false,
     finalCount: Math.max(0, Math.min(200, cfg.finalCount | 0)), phase: 'teams', fin: null };
 }
@@ -53,7 +54,7 @@ function judge(room, correct, player, now) {
   const r = room.round; if (!r || r.state !== 'answering') return err('bad_state');
   const { team, pts: p, at } = r.answering;
   if (correct) {
-    if (!Number.isInteger(player) || player < 0 || player > 3) return err('no_player');
+    if (!Number.isInteger(player) || player < 0 || player >= room.size) return err('no_player');
     room.teams[team].players[player].score += p;
     r.state = 'settled'; r.answering = null;
     room.last = { kind: 'correct', team, player, pts: p }; return { settled: true };
@@ -86,7 +87,7 @@ function teamsEnd(room) {
 }
 function finalStart(room, a, b) {
   if (room.phase !== 'teamsEnd') return err('bad_phase');
-  const ok = x => Array.isArray(x) && [0, 1].includes(x[0]) && Number.isInteger(x[1]) && x[1] >= 0 && x[1] < 4;
+  const ok = x => Array.isArray(x) && [0, 1].includes(x[0]) && Number.isInteger(x[1]) && x[1] >= 0 && x[1] < room.size;
   if (!ok(a) || !ok(b) || (a[0] === b[0] && a[1] === b[1])) return err('bad_players');
   if (room.finalCount < FINAL_N) return err('few_songs');
   const mk = () => ({ state: 'ready', ok: Array(FINAL_N).fill(false), cur: 0, used: 0, runAt: null });
