@@ -113,6 +113,11 @@ io.on('connection', socket => {
   socket.on('p:buzz', () => {
     const p = socket.data.p, room = p && rooms.get(p.code);
     if (!room || room.phones[p.team] !== socket.id) return;
+    if (room.phase === 'final') {                 // w finale telefon = przycisk STOP swojego zawodnika
+      if (p.team !== room.fin.turn) return;
+      if (!E.fStop(room, now()).error) { io.to(room.code + ':host').emit('cmd', { type: 'pause' }); touch(room); }
+      return;
+    }
     const r = E.buzz(room, p.team, now());     // czas ustala wyłącznie serwer
     if (!r.error) { io.to(room.code + ':host').emit('cmd', { type: 'pause' }); touch(room); }
   });
