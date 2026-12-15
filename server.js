@@ -8,6 +8,25 @@ app.get('/qr', async (req, res) => {
   const text = String(req.query.text || '').slice(0, 300);
   res.type('svg').send(await QRCode.toString(text, { type: 'svg', margin: 1, width: 300 }));
 });
+app.set('trust proxy', 1);
+const hits = new Map(), dec = t => t.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+app.get('/api/search', async (req, res) => {
+  const t = Date.now(), h = (hits.get(req.ip) || []).filter(x => t - x < 60000);
+  if (h.length >= 20) return res.status(429).json({ error: 'rate' });
+  h.push(t); hits.set(req.ip, h);
+  const key = process.env.YT_API_KEY;
+  if (!key) return res.status(503).json({ error: 'no_key' });
+  const q = String(req.query.q || '').trim().slice(0, 100);
+  if (!q) return res.json({ items: [] });
+  try {
+    const u = new URL('https://www.googleapis.com/youtube/v3/search');
+    Object.entries({ part: 'snippet', type: 'video', videoEmbeddable: 'true', videoSyndicated: 'true', maxResults: '10', q, key }).forEach(([k, v]) => u.searchParams.set(k, v));
+    const r = await fetch(u), j = await r.json();
+    if (!r.ok) return res.status(502).json({ error: 'api', message: j.error?.message || 'błąd YouTube API' });
+    res.json({ items: (j.items || []).filter(i => i.id?.videoId).map(i => ({ id: i.id.videoId, title: dec(i.snippet.title), artist: dec(i.snippet.channelTitle), thumb: i.snippet.thumbnails?.default?.url })) });
+  } catch (e) { res.status(502).json({ error: 'api', message: 'Brak połączenia z YouTube' }); }
+});
+setInterval(() => hits.clear(), 3600000);
 app.get('/p', (_, r) => r.sendFile(path.join(__dirname, 'public/phone.html')));
 app.use(express.static(path.join(__dirname, 'public')));
 
