@@ -29,7 +29,7 @@ input{font:inherit;background:#0c0c20;color:#fff;border:1px solid #3a3a70;border
 #join{position:fixed;inset:0;background:#000d;z-index:9;display:flex;align-items:center;justify-content:center;overflow:auto}
 .qr{background:#fff;border-radius:14px;padding:8px;width:240px;height:240px}.qr img{width:100%}
 #yt{position:fixed;right:0;bottom:0;width:220px;height:220px;opacity:.02;pointer-events:none}
-#ftimer{font-size:clamp(36px,5vw,76px);font-weight:900;color:var(--gold);min-width:4ch;text-align:right}.tile{display:inline-flex;width:clamp(36px,4.4vw,64px);height:clamp(36px,4.4vw,64px);margin:4px;border-radius:12px;align-items:center;justify-content:center;font-weight:900;font-size:clamp(18px,2.4vw,34px);background:#2c2c55}.tile.ok{background:#16a34a}.tile.cur{outline:4px solid var(--gold);box-shadow:0 0 24px var(--gold)}.tile.can{cursor:pointer;background:#4a4aa0}#end{text-align:center}#cf{position:fixed;inset:0;pointer-events:none;z-index:20}
+#ftimer{font-size:clamp(36px,5vw,76px);font-weight:900;color:var(--gold);min-width:4ch;text-align:right}.tile{display:inline-flex;width:clamp(36px,4.4vw,64px);height:clamp(36px,4.4vw,64px);margin:4px;border-radius:12px;align-items:center;justify-content:center;font-weight:900;font-size:clamp(18px,2.4vw,34px);background:#2c2c55}.tile.ok{background:#16a34a}.tile.cur{outline:4px solid var(--gold);box-shadow:0 0 24px var(--gold)}.tile.can{cursor:pointer;background:#4a4aa0}#ring{position:relative;width:min(36vh,26vw,280px);aspect-ratio:1}#ring svg{width:100%;height:100%}#rnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(48px,8vw,120px);font-weight:900}#end{text-align:center}#cf{position:fixed;inset:0;pointer-events:none;z-index:20}
 .tag{font-size:12px;background:#333;padding:2px 8px;border-radius:99px}
 </style></head><body>
 <audio id="au" preload="auto"></audio><div id="yt"><div id="ytp"></div></div><canvas id="cf"></canvas>
@@ -67,8 +67,8 @@ input{font:inherit;background:#0c0c20;color:#fff;border:1px solid #3a3a70;border
 
 <!-- Finał -->
 <div id="fin" class="hide" style="height:100vh;display:flex;flex-direction:column;padding:16px;gap:12px">
- <div class="top"><div class="info">FINAŁ 1 vs 1</div><h1 class="logo" style="font-size:clamp(24px,4vw,56px)">JAKA TO MELODIA?</h1><div id="ftimer">30.0</div></div>
- <div class="main"><div class="team t0" id="F0"></div><div class="center"><div id="fmsg" style="font-size:clamp(24px,3.2vw,48px);font-weight:900"></div><div id="fsub" style="font-size:clamp(16px,1.8vw,26px);opacity:.85"></div><div class="bar" id="fctl"></div></div><div class="team t1" id="F1"></div></div>
+ <div class="top"><div class="info">FINAŁ 1 vs 1</div><h1 class="logo" style="font-size:clamp(24px,4vw,56px)">JAKA TO MELODIA?</h1><div style="min-width:4ch"></div></div>
+ <div class="main"><div class="team t0" id="F0"></div><div class="center"><div id="ring"></div><div id="fmsg" style="font-size:clamp(24px,3.2vw,48px);font-weight:900"></div><div id="fsub" style="font-size:clamp(16px,1.8vw,26px);opacity:.85"></div><div class="bar" id="fctl"></div></div><div class="team t1" id="F1"></div></div>
 </div>
 <!-- Dołączanie -->
 <div id="join" class="hide"><div class="card" style="max-width:760px;margin:20px"><h2>Pokój <span id="rc" style="color:var(--gold)"></span></h2>
@@ -81,7 +81,7 @@ input{font:inherit;background:#0c0c20;color:#fff;border:1px solid #3a3a70;border
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
-const $=id=>document.getElementById(id);let ytErr=null,lib=[],S=null,room=null,sel=null,recvAt=0,ytp=null,ytReady=false,cur=null;
+const $=id=>document.getElementById(id);const RC=2*Math.PI*115;let fpos={},curKey=null,curFin=false,lastTurn=null;let ytErr=null,lib=[],S=null,room=null,sel=null,recvAt=0,ytp=null,ytReady=false,cur=null;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 for(const t of[0,1])$('p'+t).innerHTML=[1,2,3,4].map(i=>`<input id="pn${t}${i}" value="${['Adam','Kuba','Michał','Bartek','Oskar','Filip','Kacper','Dawid'][t*4+i-1]}" maxlength="30">`).join('');
 /* ---- biblioteka (g = gra drużynowa, f = finał) ---- */
@@ -120,14 +120,15 @@ function loadYT(){return new Promise(res=>{if(window.YT&&YT.Player){ytReady=true
  let n=0;const i=setInterval(()=>{if(window.YT&&YT.Player){clearInterval(i);ytReady=true;res(true)}else if(++n>100){clearInterval(i);res(false)}},100)})}
 loadYT();
 const finState=()=>S?.fin?S.fin.res[S.fin.turn].state:null;
-function play(i,fin){pause();const EB=fin?'host:fBegan':'host:began',EE=fin?'host:fError':'host:error',loading=()=>fin?finState()==='loading':loading();cur=(fin?libF:lib)[i];if(!cur){emit(EE);return}
- if(cur.type==='file'){const a=$('au');a.src=cur.url;a.currentTime=0;a.onplaying=()=>{a.onplaying=null;emit(EB)};a.onerror=()=>emit(EE);a.play().catch(()=>emit(EE))}
+function play(i,fin){pause();const EB=fin?'host:fBegan':'host:began',EE=fin?'host:fError':'host:error',loading=()=>fin?finState()==='loading':loading();cur=(fin?libF:lib)[i];if(!cur){emit(EE);return}curKey=i;curFin=!!fin;const sp=fin?(fpos[i]||0):0;
+ if(cur.type==='file'){const a=$('au');a.src=cur.url;a.onloadedmetadata=()=>{a.onloadedmetadata=null;if(sp)a.currentTime=sp};a.onplaying=()=>{a.onplaying=null;emit(EB)};a.onerror=()=>emit(EE);a.play().catch(()=>emit(EE))}
  else{ytErr=null;if(!(window.YT&&YT.Player)){ytErr='api – YouTube jest zablokowany w tej przeglądarce/sieci';loadYT();emit(EE);return}let began=false;
   const ev={onStateChange:e=>{if(e.data===1&&!began){began=true;emit(EB)}},onError:e=>{ytErr=e.data;emit(EE)}};
   if(ytp){ytp.destroy();ytp=null}$('yt').innerHTML='<div id="ytp"></div>';
-  ytp=new YT.Player('ytp',{width:220,height:220,videoId:cur.id,playerVars:{autoplay:1,controls:0,playsinline:1,rel:0,enablejsapi:1,origin:location.origin},events:{...ev,onReady:e=>e.target.playVideo()}});
+  ytp=new YT.Player('ytp',{width:220,height:220,videoId:cur.id,playerVars:{start:Math.floor(sp),autoplay:1,controls:0,playsinline:1,rel:0,enablejsapi:1,origin:location.origin},events:{...ev,onReady:e=>e.target.playVideo()}});
   setTimeout(()=>{if(!began&&loading()){ytErr=ytErr||'brak startu (autoodtwarzanie?)';emit(EE)}},12000)}}
-function pause(){$('au').onplaying=null;$('au').pause();try{ytp&&ytp.pauseVideo&&ytp.pauseVideo()}catch(e){}}
+function pause(){$('au').onplaying=null;$('au').pause();try{ytp&&ytp.pauseVideo&&ytp.pauseVideo()}catch(e){}
+ if(curFin&&curKey!=null&&cur){let t=0;try{t=cur.type==='file'?$('au').currentTime:ytp.getCurrentTime()}catch(e){}if(t>0)fpos[curKey]=t}}
 function resume(){if(cur?.type==='file')$('au').play();else try{ytp.playVideo()}catch(e){}}
 /* ---- rysowanie ---- */
 const TC=['#5aa0ff','#ff6b7e'];
@@ -155,7 +156,7 @@ let judging=false;
 function judge(ok){if(judging)return;if(ok){if(!sel||+sel[0]!==S.answering.team){alert('Najpierw kliknij uczestnika, który odpowiedział (na liście drużyny).');return}}
  judging=true;emit('host:judge',{correct:ok,player:ok?+sel.split('-')[1]:null},()=>{judging=false;sel=null})}
 function startRound(){if(S.left===0){if(confirm('Biblioteka została wyczerpana. Wymieszać ponownie wszystkie utwory?'))emit('host:reshuffle',null,()=>emit('host:start'));return}emit('host:start')}
-setInterval(()=>{if(S?.phase==='final'){const R=S.fin.res[S.fin.turn],u=R.used+(R.state==='running'?Date.now()-recvAt:0);$('ftimer').textContent=Math.max(0,(30000-u)/1000).toFixed(1);return}let r=0;if(S&&S.state==='playing')r=Math.max(0,S.remaining-(Date.now()-recvAt));else if(S&&S.state==='loading')r=10000;$('timer').textContent=S&&(S.state==='playing'||S.state==='loading')?Math.ceil(r/1000):'';},100);
+setInterval(()=>{if(S?.phase==='final'){const R=S.fin.res[S.fin.turn],u=R.used+(R.state==='running'?Date.now()-recvAt:0);ringSet(Math.ceil(Math.max(0,30000-u)/1000),30);return}let r=0;if(S&&S.state==='playing')r=Math.max(0,S.remaining-(Date.now()-recvAt));else if(S&&S.state==='loading')r=10000;$('timer').textContent=S&&(S.state==='playing'||S.state==='loading')?Math.ceil(r/1000):'';},100);
 function toggleFs(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
 /* ---- koniec ---- */
 let fsel=null,cfDone={};
@@ -167,7 +168,9 @@ function renderTeamsEnd(){const e=$('end'),[a,b]=S.teams,all=S.teams.flatMap((t,
  e.innerHTML=`<h1 class="logo">${esc(w)}</h1>${teamCards()}<div class="card" style="margin-top:20px"><h2>Wybierz dwóch finalistów (kliknij)</h2>`+all.map(p=>`<div class="pl pick ${fsel.includes(p.k)?'sel':''}" onclick="togF('${p.k}')"><span>${esc(p.name)} <small style="opacity:.6">${esc(p.team)}</small></span><b>${p.score} pkt</b></div>`).join('')+`</div><p><button class="glow big" ${fsel.length===2?'':'disabled'} onclick="emit('host:finalStart',{a:fsel[0].split('-').map(Number),b:fsel[1].split('-').map(Number)})">PRZEJDŹ DO FINAŁU</button></p>`;
  if(!cfDone.t){cfDone.t=1;confetti()}}
 function togF(k){fsel=fsel.includes(k)?fsel.filter(x=>x!==k):[...fsel,k].slice(-2);renderTeamsEnd()}
-function drawFinal(){const f=S.fin,t=f.turn,r=f.res[t],st=r.state;
+$('ring').innerHTML=`<svg viewBox="0 0 280 280"><circle cx="140" cy="140" r="115" fill="#15152e" stroke="#2c2c55" stroke-width="18"/><circle id="rarc" cx="140" cy="140" r="115" fill="none" stroke="#ffc83d" stroke-width="18" stroke-linecap="round" transform="rotate(-90 140 140)" stroke-dasharray="${RC}" stroke-dashoffset="0" style="transition:stroke-dashoffset .35s,stroke .3s"/></svg><div id="rnum">30</div>`;
+function ringSet(sec,total){const a=$('rarc');a.style.strokeDashoffset=RC*(1-sec/total);a.style.opacity=sec>0?1:0;a.style.stroke=sec<=5?'#ff2d46':sec<=10?'#ff9f1c':'#ffc83d';$('rnum').textContent=sec}
+function drawFinal(){if(lastTurn!==S.fin.turn){fpos={};lastTurn=S.fin.turn}const f=S.fin,t=f.turn,r=f.res[t],st=r.state;
  for(const i of[0,1]){const R=f.res[i],P=f.players[i],act=i===t&&R.state!=='done';
   $('F'+i).className='team t'+i+(act?' act':'')+(i!==t&&R.state!=='done'?' dim':'');
   $('F'+i).innerHTML=`<div class="tn">${esc(P.name)}</div><div style="opacity:.7">${esc(P.team)}</div><div class="tp">${R.ok.filter(Boolean).length}<small>/7</small></div><div style="font-size:clamp(18px,2.4vw,34px);margin-bottom:10px">Czas: <b>${tm(R.used)}</b></div><div>`+R.ok.map((o,n)=>`<span class="tile ${o?'ok':''} ${act&&R.cur===n&&st!=='ready'?'cur':''} ${act&&st==='stopped'&&!o?'can':''}" ${act&&st==='stopped'&&!o?`onclick="fGo2(${n})"`:''}>${n+1}</span>`).join('')+'</div>'}
