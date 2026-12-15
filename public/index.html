@@ -77,7 +77,6 @@ input{font:inherit;background:#0c0c20;color:#fff;border:1px solid #3a3a70;border
 <!-- Koniec -->
 <div id="end" class="wrap hide"></div>
 
-<script src="https://www.youtube.com/iframe_api"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const $=id=>document.getElementById(id);let ytErr=null,lib=[],S=null,room=null,sel=null,recvAt=0,ytp=null,ytReady=false,cur=null;
@@ -90,7 +89,7 @@ async function addYT(){const id=ytId($('yurl').value);if(!id){$('ymsg').textCont
  if(lib.some(s=>s.id===id)){$('ymsg').textContent='Ten film już jest w bibliotece.';return}
  let title='Film '+id,artist='';try{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));const j=await r.json();if(j.title)title=j.title;artist=j.author_name||''}catch(e){}
  lib.push({type:'yt',id,title,artist});$('yurl').value='';$('ymsg').textContent='Dodano.';renderLib()}
-function checkYT(i){const s=lib[i];s.ok=null;$('ymsg').textContent='Sprawdzam…';let done=false;const div=document.createElement('div');$('yt').appendChild(div);
+function checkYT(i){const s=lib[i];if(!(window.YT&&YT.Player)){$('ymsg').textContent='YouTube niedostępny (zablokowany lub się ładuje).';return}s.ok=null;$('ymsg').textContent='Sprawdzam…';let done=false;const div=document.createElement('div');$('yt').appendChild(div);
  const fin=ok=>{if(done)return;done=true;s.ok=ok;$('ymsg').textContent='';try{p.destroy()}catch(e){}renderLib()};
  const p=new YT.Player(div,{width:200,height:200,videoId:s.id,events:{onReady:()=>setTimeout(()=>fin(true),800),onError:()=>fin(false)}});setTimeout(()=>fin(false),9000)}
 function addFiles(inp){for(const f of inp.files)lib.push({type:'file',title:f.name.replace(/\.[^.]+$/,''),artist:'',url:URL.createObjectURL(f)});inp.value='';renderLib()}
@@ -108,10 +107,14 @@ sock.on('connect',()=>{if(room)sock.emit('host:resume',room,()=>{})});
 sock.on('state',x=>{S=x;recvAt=Date.now();for(const t of[0,1])if(x.teams)$('q'+t+'n').textContent=x.teams[t].name;draw()});
 sock.on('cmd',c=>{if(c.type==='play')play(c.index);else if(c.type==='pause')pause();else if(c.type==='resume')resume()});
 /* ---- odtwarzanie ---- */
-function onYouTubeIframeAPIReady(){ytReady=true}
+window.onYouTubeIframeAPIReady=function(){ytReady=true};
+function loadYT(){return new Promise(res=>{if(window.YT&&YT.Player){ytReady=true;return res(true)}
+ if(!document.getElementById('ytapi')){const s=document.createElement('script');s.id='ytapi';s.src='https://www.youtube.com/iframe_api';s.onerror=()=>res(false);document.head.appendChild(s)}
+ let n=0;const i=setInterval(()=>{if(window.YT&&YT.Player){clearInterval(i);ytReady=true;res(true)}else if(++n>100){clearInterval(i);res(false)}},100)})}
+loadYT();
 function play(i){pause();cur=lib[i];if(!cur){emit('host:error');return}
  if(cur.type==='file'){const a=$('au');a.src=cur.url;a.currentTime=0;a.onplaying=()=>{a.onplaying=null;emit('host:began')};a.onerror=()=>emit('host:error');a.play().catch(()=>emit('host:error'))}
- else{ytErr=null;if(!ytReady){ytErr='api';emit('host:error');return}let began=false;
+ else{ytErr=null;if(!(window.YT&&YT.Player)){ytErr='api – YouTube jest zablokowany w tej przeglądarce/sieci';loadYT();emit('host:error');return}let began=false;
   const ev={onStateChange:e=>{if(e.data===1&&!began){began=true;emit('host:began')}},onError:e=>{ytErr=e.data;emit('host:error')}};
   if(ytp){ytp.destroy();ytp=null}$('yt').innerHTML='<div id="ytp"></div>';
   ytp=new YT.Player('ytp',{width:220,height:220,videoId:cur.id,playerVars:{autoplay:1,controls:0,playsinline:1,rel:0,enablejsapi:1,origin:location.origin},events:{...ev,onReady:e=>e.target.playVideo()}});
