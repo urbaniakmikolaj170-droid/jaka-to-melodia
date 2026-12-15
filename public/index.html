@@ -29,7 +29,7 @@ input{font:inherit;background:#0c0c20;color:#fff;border:1px solid #3a3a70;border
 #join{position:fixed;inset:0;background:#000d;z-index:9;display:flex;align-items:center;justify-content:center;overflow:auto}
 .qr{background:#fff;border-radius:14px;padding:8px;width:240px;height:240px}.qr img{width:100%}
 #yt{position:fixed;right:0;bottom:0;width:220px;height:220px;opacity:.02;pointer-events:none}
-#end{text-align:center}#cf{position:fixed;inset:0;pointer-events:none;z-index:20}
+#ftimer{font-size:clamp(36px,5vw,76px);font-weight:900;color:var(--gold);min-width:4ch;text-align:right}.tile{display:inline-flex;width:clamp(36px,4.4vw,64px);height:clamp(36px,4.4vw,64px);margin:4px;border-radius:12px;align-items:center;justify-content:center;font-weight:900;font-size:clamp(18px,2.4vw,34px);background:#2c2c55}.tile.ok{background:#16a34a}.tile.cur{outline:4px solid var(--gold);box-shadow:0 0 24px var(--gold)}.tile.can{cursor:pointer;background:#4a4aa0}#end{text-align:center}#cf{position:fixed;inset:0;pointer-events:none;z-index:20}
 .tag{font-size:12px;background:#333;padding:2px 8px;border-radius:99px}
 </style></head><body>
 <audio id="au" preload="auto"></audio><div id="yt"><div id="ytp"></div></div><canvas id="cf"></canvas>
@@ -41,10 +41,7 @@ input{font:inherit;background:#0c0c20;color:#fff;border:1px solid #3a3a70;border
   <div class="card t0"><h2>Drużyna 1 (niebieska)</h2><input id="n0" value="Drużyna niebieska" maxlength="30"><div id="p0"></div></div>
   <div class="card t1"><h2>Drużyna 2 (czerwona)</h2><input id="n1" value="Drużyna czerwona" maxlength="30"><div id="p1"></div></div>
  </div>
- <div class="card" style="margin-top:20px"><h2>Biblioteka muzyczna <span class="tag" id="cnt">0</span></h2>
-  <div class="grid"><div><b>YouTube</b><p><input id="yurl" placeholder="Wklej link do filmu z YouTube"></p><button onclick="addYT()">Dodaj piosenkę z YouTube</button> <span id="ymsg"></span></div>
-  <div><b>Własne pliki (MP3, WAV, M4A, OGG)</b><p><input id="files" type="file" multiple accept=".mp3,.wav,.m4a,.ogg,audio/*" onchange="addFiles(this)"></p></div></div>
-  <div id="lib"></div><p style="opacity:.6;font-size:13px">Biblioteka jest przechowywana w przeglądarce prowadzącego – odświeżenie strony w trakcie gry wymaga ponownego dodania plików.</p></div>
+ <div id="libs"></div>
  <p style="text-align:center"><button class="glow big" onclick="startGame()">ROZPOCZNIJ GRĘ</button></p><p id="serr" style="text-align:center;color:#ff7b8a"></p>
 </div>
 
@@ -64,10 +61,15 @@ input{font:inherit;background:#0c0c20;color:#fff;border:1px solid #3a3a70;border
   <button onclick="$('join').classList.remove('hide')">Telefony / QR</button>
   <button onclick="toggleFs()">Pełny ekran</button>
   <button onclick="if(confirm('Zresetować wszystkie wyniki?'))emit('host:reset')">ZRESETUJ WYNIKI</button>
-  <button class="no" onclick="if(confirm('Zakończyć grę?'))emit('host:finish',null,()=>showEnd())">ZAKOŃCZ GRĘ</button>
+  <button class="no" onclick="if(confirm('Zakończyć grę drużynową i przejść do wyboru finalistów?'))emit('host:teamsEnd')">ZAKOŃCZ GRĘ DRUŻYNOWĄ</button>
  </div>
 </div>
 
+<!-- Finał -->
+<div id="fin" class="hide" style="height:100vh;display:flex;flex-direction:column;padding:16px;gap:12px">
+ <div class="top"><div class="info">FINAŁ 1 vs 1</div><h1 class="logo" style="font-size:clamp(24px,4vw,56px)">JAKA TO MELODIA?</h1><div id="ftimer">30.0</div></div>
+ <div class="main"><div class="team t0" id="F0"></div><div class="center"><div id="fmsg" style="font-size:clamp(24px,3.2vw,48px);font-weight:900"></div><div id="fsub" style="font-size:clamp(16px,1.8vw,26px);opacity:.85"></div><div class="bar" id="fctl"></div></div><div class="team t1" id="F1"></div></div>
+</div>
 <!-- Dołączanie -->
 <div id="join" class="hide"><div class="card" style="max-width:760px;margin:20px"><h2>Pokój <span id="rc" style="color:var(--gold)"></span></h2>
  <div class="grid"><div style="text-align:center"><b id="q0n"></b><div class="qr"><img id="q0"></div><small id="l0"></small></div>
@@ -82,48 +84,57 @@ input{font:inherit;background:#0c0c20;color:#fff;border:1px solid #3a3a70;border
 const $=id=>document.getElementById(id);let ytErr=null,lib=[],S=null,room=null,sel=null,recvAt=0,ytp=null,ytReady=false,cur=null;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 for(const t of[0,1])$('p'+t).innerHTML=[1,2,3,4].map(i=>`<input id="pn${t}${i}" value="${['Adam','Kuba','Michał','Bartek','Oskar','Filip','Kacper','Dawid'][t*4+i-1]}" maxlength="30">`).join('');
-/* ---- biblioteka ---- */
-function renderLib(){$('cnt').textContent=lib.length;$('lib').innerHTML=lib.map((s,i)=>`<div class="song"><div>${s.type==='yt'?'▶ YouTube':'♪ Plik'} · <b>${esc(s.title)}</b> <small>${esc(s.artist||'')}</small> ${s.ok===true?'✅':s.ok===false?'❌ niedostępny':''}</div><div>${s.type==='yt'?`<button onclick="checkYT(${i})">Sprawdź</button> `:''}<button class="no" onclick="lib.splice(${i},1);renderLib()">Usuń</button></div></div>`).join('')||'<p style="opacity:.6">Brak utworów.</p>'}
+/* ---- biblioteka (g = gra drużynowa, f = finał) ---- */
+const libF=[],LB={g:lib,f:libF},LT={g:'Piosenki do gry drużynowej',f:'Piosenki do finału (min. 7)'};
+$('libs').innerHTML=['g','f'].map(k=>`<div class="card" style="margin-top:20px"><h2>${LT[k]} <span class="tag" id="cnt${k}">0</span></h2>
+ <div class="grid"><div><b>YouTube</b><p><input id="yurl${k}" placeholder="Wklej link do filmu z YouTube"></p><button onclick="addYT('${k}')">Dodaj piosenkę z YouTube</button> <span id="ymsg${k}"></span></div>
+ <div><b>Własne pliki (MP3, WAV, M4A, OGG)</b><p><input type="file" multiple accept=".mp3,.wav,.m4a,.ogg,audio/*" onchange="addFiles(this,'${k}')"></p></div></div><div id="lib${k}"></div></div>`).join('')+'<p style="opacity:.6;font-size:13px">Biblioteki są w pamięci przeglądarki prowadzącego – odświeżenie strony w trakcie gry wymaga ponownego dodania plików.</p>';
+function renderLib(k){const a=LB[k];$('cnt'+k).textContent=a.length;$('lib'+k).innerHTML=a.map((s,i)=>`<div class="song"><div>${s.type==='yt'?'▶ YouTube':'♪ Plik'} · <b>${esc(s.title)}</b> <small>${esc(s.artist||'')}</small> ${s.ok===true?'✅':s.ok===false?'❌ niedostępny':''}</div><div>${s.type==='yt'?`<button onclick="checkYT('${k}',${i})">Sprawdź</button> `:''}<button class="no" onclick="LB.${k}.splice(${i},1);renderLib('${k}')">Usuń</button></div></div>`).join('')||'<p style="opacity:.6">Brak utworów.</p>'}
 function ytId(u){const m=u.match(/(?:youtu\.be\/|v=|embed\/|shorts\/|live\/)([\w-]{11})/)||(/^[\w-]{11}$/.test(u.trim())&&[0,u.trim()]);return m?m[1]:null}
-async function addYT(){const id=ytId($('yurl').value);if(!id){$('ymsg').textContent='Nie rozpoznano linku.';return}
- if(lib.some(s=>s.id===id)){$('ymsg').textContent='Ten film już jest w bibliotece.';return}
+async function addYT(k){const id=ytId($('yurl'+k).value),a=LB[k],m=$('ymsg'+k);if(!id){m.textContent='Nie rozpoznano linku.';return}
+ if(a.some(s=>s.id===id)){m.textContent='Ten film już jest w tej bibliotece.';return}
  let title='Film '+id,artist='';try{const r=await fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));const j=await r.json();if(j.title)title=j.title;artist=j.author_name||''}catch(e){}
- lib.push({type:'yt',id,title,artist});$('yurl').value='';$('ymsg').textContent='Dodano.';renderLib()}
-function checkYT(i){const s=lib[i];if(!(window.YT&&YT.Player)){$('ymsg').textContent='YouTube niedostępny (zablokowany lub się ładuje).';return}s.ok=null;$('ymsg').textContent='Sprawdzam…';let done=false;const div=document.createElement('div');$('yt').appendChild(div);
- const fin=ok=>{if(done)return;done=true;s.ok=ok;$('ymsg').textContent='';try{p.destroy()}catch(e){}renderLib()};
- const p=new YT.Player(div,{width:200,height:200,videoId:s.id,events:{onReady:()=>setTimeout(()=>fin(true),800),onError:()=>fin(false)}});setTimeout(()=>fin(false),9000)}
-function addFiles(inp){for(const f of inp.files)lib.push({type:'file',title:f.name.replace(/\.[^.]+$/,''),artist:'',url:URL.createObjectURL(f)});inp.value='';renderLib()}
-renderLib();
+ a.push({type:'yt',id,title,artist});$('yurl'+k).value='';m.textContent='Dodano.';renderLib(k)}
+function checkYT(k,i){const s=LB[k][i],m=$('ymsg'+k);if(!(window.YT&&YT.Player)){m.textContent='YouTube niedostępny (zablokowany lub się ładuje).';return}
+ s.ok=null;m.textContent='Sprawdzam…';let done=false;const div=document.createElement('div');$('yt').appendChild(div);
+ const fin=ok=>{if(done)return;done=true;s.ok=ok;m.textContent='';try{p.destroy()}catch(e){}renderLib(k)};
+ const p=new YT.Player(div,{width:220,height:220,videoId:s.id,events:{onReady:()=>setTimeout(()=>fin(true),800),onError:()=>fin(false)}});setTimeout(()=>fin(false),9000)}
+function addFiles(inp,k){for(const f of inp.files)LB[k].push({type:'file',title:f.name.replace(/\.[^.]+$/,''),artist:'',url:URL.createObjectURL(f)});inp.value='';renderLib(k)}
+renderLib('g');renderLib('f');
 /* ---- socket ---- */
 const sock=io();
 function emit(ev,arg,cb){sock.emit(ev,arg,r=>{if(r?.error&&r.error!=='no_room')console.warn(r.error);cb&&cb(r)})}
-function startGame(){if(!lib.length){$('serr').textContent='Dodaj przynajmniej jeden utwór.';return}
- const cfg={songCount:lib.length,teams:[0,1].map(t=>({name:$('n'+t).value,players:[1,2,3,4].map(i=>$('pn'+t+i).value)}))};
+function startGame(){if(!lib.length){$('serr').textContent='Dodaj przynajmniej jeden utwór do gry drużynowej.';return}if(libF.length<7){$('serr').textContent='Dodaj przynajmniej 7 utworów do finału.';return}
+ const cfg={songCount:lib.length,finalCount:libF.length,teams:[0,1].map(t=>({name:$('n'+t).value,players:[1,2,3,4].map(i=>$('pn'+t+i).value)}))};
  sock.emit('host:create',cfg,r=>{if(r.error){$('serr').textContent=r.error;return}
   room=r;localStorage.setItem('jtm-host',JSON.stringify({code:r.code,hostToken:r.hostToken}));
   $('setup').classList.add('hide');$('game').classList.remove('hide');showJoin(r.code)})}
 function showJoin(code){$('rc').textContent=code;for(const t of[0,1]){const u=`${location.origin}/p?r=${code}&t=${t+1}`;$('q'+t).src='/qr?text='+encodeURIComponent(u);$('l'+t).textContent=u}$('join').classList.remove('hide')}
 sock.on('connect',()=>{if(room)sock.emit('host:resume',room,()=>{})});
 sock.on('state',x=>{S=x;recvAt=Date.now();for(const t of[0,1])if(x.teams)$('q'+t+'n').textContent=x.teams[t].name;draw()});
-sock.on('cmd',c=>{if(c.type==='play')play(c.index);else if(c.type==='pause')pause();else if(c.type==='resume')resume()});
+sock.on('cmd',c=>{if(c.type==='play')play(c.index,c.final);else if(c.type==='pause')pause();else if(c.type==='resume')resume()});
 /* ---- odtwarzanie ---- */
 window.onYouTubeIframeAPIReady=function(){ytReady=true};
 function loadYT(){return new Promise(res=>{if(window.YT&&YT.Player){ytReady=true;return res(true)}
  if(!document.getElementById('ytapi')){const s=document.createElement('script');s.id='ytapi';s.src='https://www.youtube.com/iframe_api';s.onerror=()=>res(false);document.head.appendChild(s)}
  let n=0;const i=setInterval(()=>{if(window.YT&&YT.Player){clearInterval(i);ytReady=true;res(true)}else if(++n>100){clearInterval(i);res(false)}},100)})}
 loadYT();
-function play(i){pause();cur=lib[i];if(!cur){emit('host:error');return}
- if(cur.type==='file'){const a=$('au');a.src=cur.url;a.currentTime=0;a.onplaying=()=>{a.onplaying=null;emit('host:began')};a.onerror=()=>emit('host:error');a.play().catch(()=>emit('host:error'))}
- else{ytErr=null;if(!(window.YT&&YT.Player)){ytErr='api – YouTube jest zablokowany w tej przeglądarce/sieci';loadYT();emit('host:error');return}let began=false;
-  const ev={onStateChange:e=>{if(e.data===1&&!began){began=true;emit('host:began')}},onError:e=>{ytErr=e.data;emit('host:error')}};
+const finState=()=>S?.fin?S.fin.res[S.fin.turn].state:null;
+function play(i,fin){pause();const EB=fin?'host:fBegan':'host:began',EE=fin?'host:fError':'host:error',loading=()=>fin?finState()==='loading':loading();cur=(fin?libF:lib)[i];if(!cur){emit(EE);return}
+ if(cur.type==='file'){const a=$('au');a.src=cur.url;a.currentTime=0;a.onplaying=()=>{a.onplaying=null;emit(EB)};a.onerror=()=>emit(EE);a.play().catch(()=>emit(EE))}
+ else{ytErr=null;if(!(window.YT&&YT.Player)){ytErr='api – YouTube jest zablokowany w tej przeglądarce/sieci';loadYT();emit(EE);return}let began=false;
+  const ev={onStateChange:e=>{if(e.data===1&&!began){began=true;emit(EB)}},onError:e=>{ytErr=e.data;emit(EE)}};
   if(ytp){ytp.destroy();ytp=null}$('yt').innerHTML='<div id="ytp"></div>';
   ytp=new YT.Player('ytp',{width:220,height:220,videoId:cur.id,playerVars:{autoplay:1,controls:0,playsinline:1,rel:0,enablejsapi:1,origin:location.origin},events:{...ev,onReady:e=>e.target.playVideo()}});
-  setTimeout(()=>{if(!began&&S?.state==='loading'){ytErr=ytErr||'brak startu (autoodtwarzanie?)';emit('host:error')}},12000)}}
+  setTimeout(()=>{if(!began&&loading()){ytErr=ytErr||'brak startu (autoodtwarzanie?)';emit(EE)}},12000)}}
 function pause(){$('au').onplaying=null;$('au').pause();try{ytp&&ytp.pauseVideo&&ytp.pauseVideo()}catch(e){}}
 function resume(){if(cur?.type==='file')$('au').play();else try{ytp.playVideo()}catch(e){}}
 /* ---- rysowanie ---- */
 const TC=['#5aa0ff','#ff6b7e'];
-function draw(){if(!S)return;if(S.finished){showEnd();return}
+function route(){const ph=S.phase;$('game').classList.toggle('hide',ph!=='teams');$('fin').classList.toggle('hide',ph!=='final');$('end').classList.toggle('hide',!(ph==='teamsEnd'||ph==='end'));
+ if(ph!=='teams')$('join').classList.add('hide');
+ if(ph==='teamsEnd')renderTeamsEnd();else if(ph==='final')drawFinal();else if(ph==='end')renderEnd()}
+function draw(){if(!S)return;route();if(S.phase!=='teams')return;
  $('rnd').textContent=S.roundNo?'Runda '+S.roundNo:'Gotowi?';
  for(const t of[0,1]){const T=S.teams[t],el=$('T'+t);el.className='team t'+t+(S.answering?.team===t?' act':'')+(S.answering&&S.answering.team!==t?' dim':'');
   el.innerHTML=`<div class="tn">${esc(T.name)}</div><div class="tp">${T.total} <small>PKT</small></div>`+T.players.map((p,i)=>`<div class="pl ${S.answering?.team===t?'pick':''} ${sel===t+'-'+i&&S.answering?.team===t?'sel':''}" ${S.answering?.team===t?`onclick="sel='${t}-${i}';draw()"`:''}><span>${esc(p.name)}</span><b>${p.score} pkt</b></div>`).join('')}
@@ -144,13 +155,34 @@ let judging=false;
 function judge(ok){if(judging)return;if(ok){if(!sel||+sel[0]!==S.answering.team){alert('Najpierw kliknij uczestnika, który odpowiedział (na liście drużyny).');return}}
  judging=true;emit('host:judge',{correct:ok,player:ok?+sel.split('-')[1]:null},()=>{judging=false;sel=null})}
 function startRound(){if(S.left===0){if(confirm('Biblioteka została wyczerpana. Wymieszać ponownie wszystkie utwory?'))emit('host:reshuffle',null,()=>emit('host:start'));return}emit('host:start')}
-setInterval(()=>{let r=0;if(S&&S.state==='playing')r=Math.max(0,S.remaining-(Date.now()-recvAt));else if(S&&S.state==='loading')r=10000;$('timer').textContent=S&&(S.state==='playing'||S.state==='loading')?Math.ceil(r/1000):'';},100);
+setInterval(()=>{if(S?.phase==='final'){const R=S.fin.res[S.fin.turn],u=R.used+(R.state==='running'?Date.now()-recvAt:0);$('ftimer').textContent=Math.max(0,(30000-u)/1000).toFixed(1);return}let r=0;if(S&&S.state==='playing')r=Math.max(0,S.remaining-(Date.now()-recvAt));else if(S&&S.state==='loading')r=10000;$('timer').textContent=S&&(S.state==='playing'||S.state==='loading')?Math.ceil(r/1000):'';},100);
 function toggleFs(){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}
 /* ---- koniec ---- */
-function showEnd(){if(!S)return;$('game').classList.add('hide');$('join').classList.add('hide');const e=$('end');e.classList.remove('hide');
- const [a,b]=S.teams,all=S.teams.flatMap((t,ti)=>t.players.map(p=>({...p,team:t.name,ti}))),top=Math.max(...all.map(p=>p.score));
- const w=a.total===b.total?'REMIS!':(a.total>b.total?a:b).name.toUpperCase()+' WYGRYWA!';
- e.innerHTML=`<h1 class="logo">${esc(w)}</h1><div class="grid">`+S.teams.map((t,i)=>`<div class="card t${i}"><h2>${esc(t.name)} — ${t.total} pkt</h2>${t.players.map(p=>`<div class="pl"><span>${p.score===top&&top>0?'🏆 ':''}${esc(p.name)}</span><b>${p.score} pkt</b></div>`).join('')}</div>`).join('')+`</div><h2>${top>0?'Najlepszy uczestnik: '+all.filter(p=>p.score===top).map(p=>esc(p.name)+' ('+esc(p.team)+')').join(', '):''}</h2><button class="glow big" onclick="localStorage.removeItem('jtm-host');location.reload()">Nowa gra</button>`;confetti()}
+let fsel=null,cfDone={};
+const tm=ms=>{const s=Math.floor(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function teamCards(){return '<div class="grid">'+S.teams.map((t,i)=>`<div class="card t${i}"><h2>${esc(t.name)} — ${t.total} pkt</h2>${t.players.map(p=>`<div class="pl"><span>${esc(p.name)}</span><b>${p.score} pkt</b></div>`).join('')}</div>`).join('')+'</div>'}
+function renderTeamsEnd(){const e=$('end'),[a,b]=S.teams,all=S.teams.flatMap((t,ti)=>t.players.map((p,pi)=>({...p,team:t.name,k:ti+'-'+pi}))).sort((x,y)=>y.score-x.score);
+ if(!fsel)fsel=all.slice(0,2).map(p=>p.k);
+ const w=a.total===b.total?'REMIS W GRZE DRUŻYNOWEJ!':'GRĘ DRUŻYNOWĄ WYGRYWA: '+(a.total>b.total?a:b).name.toUpperCase();
+ e.innerHTML=`<h1 class="logo">${esc(w)}</h1>${teamCards()}<div class="card" style="margin-top:20px"><h2>Wybierz dwóch finalistów (kliknij)</h2>`+all.map(p=>`<div class="pl pick ${fsel.includes(p.k)?'sel':''}" onclick="togF('${p.k}')"><span>${esc(p.name)} <small style="opacity:.6">${esc(p.team)}</small></span><b>${p.score} pkt</b></div>`).join('')+`</div><p><button class="glow big" ${fsel.length===2?'':'disabled'} onclick="emit('host:finalStart',{a:fsel[0].split('-').map(Number),b:fsel[1].split('-').map(Number)})">PRZEJDŹ DO FINAŁU</button></p>`;
+ if(!cfDone.t){cfDone.t=1;confetti()}}
+function togF(k){fsel=fsel.includes(k)?fsel.filter(x=>x!==k):[...fsel,k].slice(-2);renderTeamsEnd()}
+function drawFinal(){const f=S.fin,t=f.turn,r=f.res[t],st=r.state;
+ for(const i of[0,1]){const R=f.res[i],P=f.players[i],act=i===t&&R.state!=='done';
+  $('F'+i).className='team t'+i+(act?' act':'')+(i!==t&&R.state!=='done'?' dim':'');
+  $('F'+i).innerHTML=`<div class="tn">${esc(P.name)}</div><div style="opacity:.7">${esc(P.team)}</div><div class="tp">${R.ok.filter(Boolean).length}<small>/7</small></div><div style="font-size:clamp(18px,2.4vw,34px);margin-bottom:10px">Czas: <b>${tm(R.used)}</b></div><div>`+R.ok.map((o,n)=>`<span class="tile ${o?'ok':''} ${act&&R.cur===n&&st!=='ready'?'cur':''} ${act&&st==='stopped'&&!o?'can':''}" ${act&&st==='stopped'&&!o?`onclick="fGo2(${n})"`:''}>${n+1}</span>`).join('')+'</div>'}
+ const P=f.players[t];let m='',s='',c='';
+ if(st==='ready'){m='Gotowy: '+P.name;s=t===0?'Pierwszy zawodnik':'Drugi zawodnik';c='<button class="glow big" onclick="emit(\'host:fGo\')">START</button>'}
+ else if(st==='loading'){m='Ładowanie piosenki…'}
+ else if(st==='running'){m='SŁUCHAJ! Piosenka nr '+(r.cur+1);c='<button class="no big" onclick="emit(\'host:fStop\')">STOP CZASU</button>'}
+ else if(st==='stopped'){m='CZAS ZATRZYMANY – piosenka nr '+(r.cur+1);s='Oceń odpowiedź albo kliknij numer innej piosenki';c='<button class="ok big" onclick="emit(\'host:fAnswer\',{correct:true})">POPRAWNA</button><button class="big" onclick="fGo2('+r.cur+')">WZNÓW TĘ PIOSENKĘ</button><button onclick="if(confirm(\'Zakończyć turę zawodnika?\'))emit(\'host:fEnd\')">ZAKOŃCZ TURĘ</button>'}
+ else if(st==='done'){m=P.name+': '+r.ok.filter(Boolean).length+'/7 w '+tm(r.used);c=`<button class="glow big" onclick="emit('host:fNext')">${t===0?'NASTĘPNY ZAWODNIK':'ZAKOŃCZ FINAŁ'}</button>`}
+ $('fmsg').textContent=m;$('fsub').textContent=s;$('fctl').innerHTML=c}
+function fGo2(n){emit('host:fAnswer',{correct:false,next:n})}
+function renderEnd(){const e=$('end'),f=S.fin,sc=f.res.map(r=>({n:r.ok.filter(Boolean).length,t:r.used}));
+ const win=sc[0].n!==sc[1].n?(sc[0].n>sc[1].n?0:1):sc[0].t!==sc[1].t?(sc[0].t<sc[1].t?0:1):-1;
+ e.innerHTML=`<h1 class="logo">${win<0?'REMIS W FINALE!':'NAJLEPSZY ZAWODNIK: '+esc(f.players[win].name.toUpperCase())}</h1><div class="grid">`+f.players.map((p,i)=>`<div class="card t${i}"><h2>${win===i?'🏆 ':''}${esc(p.name)}</h2><div style="opacity:.7">${esc(p.team)}</div><div class="tp">${sc[i].n}<small>/7</small></div><div style="font-size:28px">Czas: ${tm(sc[i].t)}</div></div>`).join('')+`</div><h2>Gra drużynowa</h2>${teamCards()}<p><button class="glow big" onclick="localStorage.removeItem('jtm-host');location.reload()">Nowa gra</button></p>`;
+ if(!cfDone.e){cfDone.e=1;confetti()}}
 function confetti(){const c=$('cf'),x=c.getContext('2d');c.width=innerWidth;c.height=innerHeight;const P=Array.from({length:220},()=>({x:Math.random()*c.width,y:-Math.random()*c.height,v:2+Math.random()*4,s:5+Math.random()*8,c:`hsl(${Math.random()*360},90%,60%)`,r:Math.random()*6}));let n=0;
  (function f(){x.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.y+=p.v;p.x+=Math.sin(p.y/30);p.r+=.1;x.fillStyle=p.c;x.fillRect(p.x,p.y,p.s,p.s*.6)});if(++n<600)requestAnimationFrame(f);else x.clearRect(0,0,c.width,c.height)})()}
 </script></body></html>
