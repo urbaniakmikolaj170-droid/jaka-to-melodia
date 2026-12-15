@@ -20,6 +20,13 @@ function broadcast(room) {
 }
 function schedule(room) {
   clearTimeout(timers.get(room.code));
+  const fr = E.fCur(room);
+  if (fr?.state === 'running') {
+    timers.set(room.code, setTimeout(() => {
+      if (!E.fTimeout(room, now()).error) { io.to(room.code + ':host').emit('cmd', { type: 'pause' }); broadcast(room); }
+    }, E.FINAL_MS - E.usedNow(fr, now()) + 30));
+    return;
+  }
   if (room.round?.state !== 'playing') return;
   timers.set(room.code, setTimeout(() => {
     if (!E.timeout(room, now()).error) { io.to(room.code + ':host').emit('cmd', { type: 'pause' }); broadcast(room); }
@@ -30,7 +37,8 @@ function hostOf(socket) { const r = rooms.get(socket.data.hostRoom); return r &&
 
 io.on('connection', socket => {
   socket.on('host:create', (cfg, ack) => {
-    if (!cfg || !(cfg.songCount > 0)) return ack?.({ error: 'Dodaj przynajmniej jeden utwór.' });
+    if (!cfg || !(cfg.songCount > 0)) return ack?.({ error: 'Dodaj przynajmniej jeden utwór do gry.' });
+    if (!(cfg.finalCount >= E.FINAL_N)) return ack?.({ error: 'Dodaj przynajmniej 7 utworów do finału.' });
     const room = E.createRoom(cfg, newCode()); room.phones = {};
     rooms.set(room.code, room); socket.data.hostRoom = room.code;
     socket.join(room.code); socket.join(room.code + ':host');
@@ -60,9 +68,20 @@ io.on('connection', socket => {
     if (!r.error) io.to(room.code + ':host').emit('cmd', { type: r.settled ? 'pause' : 'resume' });
     return r;
   });
+  const H = room => io.to(room.code + ':host'), pauseH = room => H(room).emit('cmd', { type: 'pause' });
+  const playF = (room, r) => { if (r.play !== undefined) H(room).emit('cmd', { type: 'play', index: r.play, final: true }); };
+  hostCmd('host:teamsEnd', room => { const r = E.teamsEnd(room); if (!r.error) pauseH(room); return r; });
+  hostCmd('host:finalStart', (room, { a, b } = {}) => E.finalStart(room, a, b));
+  hostCmd('host:fGo', room => { const r = E.fGo(room); playF(room, r); return r; });
+  hostCmd('host:fBegan', room => E.fBegan(room, now()));
+  hostCmd('host:fError', room => E.fError(room));
+  hostCmd('host:fStop', room => { const r = E.fStop(room, now()); if (!r.error) pauseH(room); return r; });
+  hostCmd('host:fAnswer', (room, { correct, next } = {}) => { const r = E.fAnswer(room, !!correct, next, now()); playF(room, r); if (r.done) pauseH(room); return r; });
+  hostCmd('host:fEnd', room => E.fEnd(room));
+  hostCmd('host:fNext', room => { const r = E.fNext(room); pauseH(room); return r; });
   hostCmd('host:reshuffle', room => E.reshuffle(room));
   hostCmd('host:reset', room => { E.reset(room); io.to(room.code + ':host').emit('cmd', { type: 'pause' }); });
-  hostCmd('host:finish', room => { if (room.round?.state !== 'settled' && room.round) E.abort(room); room.finished = true; io.to(room.code + ':host').emit('cmd', { type: 'pause' }); });
+  hostCmd('host:finish', room => { room.finished = true; io.to(room.code + ':host').emit('cmd', { type: 'pause' }); });
 
   socket.on('p:join', ({ code, team } = {}, ack) => {
     const room = rooms.get(String(code || '').toUpperCase());
