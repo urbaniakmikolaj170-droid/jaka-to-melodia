@@ -25,7 +25,8 @@ s.on('disconnect',()=>{$('conn').style.display='block';$('buzz').disabled=true;$
 s.on('state',x=>{st=x;if(joined)draw()});
 function draw(){const me=team,o=1-team,t=st.teams[me];$('team').textContent=t.name;
  let m,on=false;
- if(st.state==='playing'){if(st.tried.includes(me)){m='Twoja odpowiedź była błędna'}else{on=true;m=st.tried.length?'DRUGA SZANSA – naciśnij!':'Słuchaj i naciśnij BUZZ!'}}
+ if(st.phase!=='teams')m='Gra drużynowa zakończona – patrz na tablicę';
+ else if(st.state==='playing'){if(st.tried.includes(me)){m='Twoja odpowiedź była błędna'}else{on=true;m=st.tried.length?'DRUGA SZANSA – naciśnij!':'Słuchaj i naciśnij BUZZ!'}}
  else if(st.state==='answering')m=st.answering.team===me?'ODPOWIADASZ! ✔ Zgłoszono':'Odpowiada: '+st.teams[o].name;
  else if(st.state==='loading')m='Za chwilę start…';
  else if(st.state==='settled')m='Runda zakończona';
