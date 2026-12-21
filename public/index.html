@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><title>Jaka to melodia?</title>
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Michroma&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0b0b1a;--blue:#1e6bff;--red:#ff2d46;--gold:#ffc83d;--card:#15152e}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 20% 0,#2a1b5e,transparent 50%),radial-gradient(circle at 90% 100%,#0d3a6b,transparent 50%),var(--bg);color:#fff;font-family:system-ui,sans-serif}
@@ -7,13 +7,14 @@ button{font:inherit;color:#fff;border:0;border-radius:14px;padding:12px 20px;fon
 button:disabled{opacity:.35;cursor:not-allowed}.big{font-size:20px;padding:16px 26px}
 .glow{background:linear-gradient(90deg,#8a3cff,#1e6bff);box-shadow:0 0 30px #5a3cff88}.ok{background:#16a34a;box-shadow:0 0 24px #16a34a88}.no{background:#dc2626;box-shadow:0 0 24px #dc262688}
 input,textarea{font:inherit;resize:vertical;background:#0c0c20;color:#fff;border:1px solid #3a3a70;border-radius:10px;padding:10px;width:100%}
-.hide{display:none!important}h1.logo{margin:0;font-size:clamp(28px,5vw,60px);text-align:center;background:linear-gradient(90deg,#ff5fa2,var(--gold),#5ad1ff);-webkit-background-clip:text;color:transparent;letter-spacing:.05em}
+.hide{display:none!important}h1.logo{display:block;width:fit-content;max-width:100%;position:relative;isolation:isolate;margin:0 auto;font-family:'Michroma','Eurostile','Arial Black',Impact,sans-serif;font-size:clamp(20px,3.4vw,46px);text-align:center;white-space:nowrap;background:linear-gradient(90deg,#ff5fa2,var(--gold),#5ad1ff);-webkit-background-clip:text;color:transparent;letter-spacing:.05em}
+h1.logo::before{content:"";position:absolute;z-index:-1;left:-1.1em;top:50%;width:2.5em;height:2.6em;transform:translateY(-50%) rotate(-14deg);background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 104%22%3E%3Cpath fill-rule=%22evenodd%22 fill=%22%239aa0b4%22 fill-opacity=%22.55%22 d=%22M2 2H98V102H2Z M50 24a15 15 0 1 0 .01 0Z M45 50H55V84a5 5 0 0 1-10 0Z%22/%3E%3C/svg%3E") center/contain no-repeat}
 .wrap{max-width:1100px;margin:auto;padding:24px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}@media(max-width:800px){.grid{grid-template-columns:1fr}}
 .card{background:var(--card);border-radius:20px;padding:20px;border:1px solid #2e2e60}.card h2{margin-top:0}.card input{margin-bottom:8px}
 .t0{border-top:5px solid var(--blue)}.t1{border-top:5px solid var(--red)}
 .song{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #2a2a55}.song small{opacity:.6}
 #game{height:100vh;display:flex;flex-direction:column;padding:16px;gap:12px}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px}.top .info{font-size:clamp(18px,2.4vw,34px);font-weight:800}
+.top{padding-top:14px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}.top .info{font-size:clamp(18px,2.4vw,34px);font-weight:800}
 #timer{font-size:clamp(30px,4vw,60px);font-weight:900;color:var(--gold);min-width:3ch;text-align:right}
 .main{flex:1;display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:16px;min-height:0}
 .team{border-radius:24px;padding:20px;display:flex;flex-direction:column;background:var(--card);transition:.3s}
@@ -23,7 +24,7 @@ input,textarea{font:inherit;resize:vertical;background:#0c0c20;color:#fff;border
 .pl{display:flex;justify-content:space-between;font-size:clamp(18px,2.2vw,32px);padding:8px 0;border-top:1px solid #ffffff22}
 .pick{cursor:pointer;border-radius:10px;padding-left:8px;padding-right:8px}.pick.sel{background:#16a34a}
 .center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px}
-#msg{font-size:clamp(26px,3.6vw,54px);font-weight:900;line-height:1.15}#sub{font-size:clamp(16px,1.8vw,26px);opacity:.85}
+#song{font-size:clamp(18px,2.4vw,34px);font-weight:800;color:var(--gold);line-height:1.2;max-width:100%;overflow-wrap:anywhere}#song small{display:block;font-size:.65em;opacity:.85;color:#fff;font-weight:600}#msg{font-size:clamp(26px,3.6vw,54px);font-weight:900;line-height:1.15}#sub{font-size:clamp(16px,1.8vw,26px);opacity:.85}
 .bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
 .pulse{animation:p 1s infinite}@keyframes p{50%{transform:scale(1.06)}}
 #join{position:fixed;inset:0;background:#000d;z-index:9;display:flex;align-items:center;justify-content:center;overflow:auto}
@@ -48,10 +49,10 @@ input,textarea{font:inherit;resize:vertical;background:#0c0c20;color:#fff;border
 
 <!-- 2. GRA -->
 <div id="game" class="hide">
- <div class="top"><div class="info" id="rnd">Runda 0</div><h1 class="logo" style="font-size:clamp(24px,4vw,56px)">JAKA TO MELODIA?</h1><div style="min-width:3ch"></div></div>
+ <div class="top"><div class="info" id="rnd">Runda 0</div><h1 class="logo" style="font-size:clamp(16px,2.5vw,36px)">JAKA TO MELODIA?</h1><div style="min-width:3ch"></div></div>
  <div class="main">
   <div class="team t0" id="T0"></div>
-  <div class="center"><div class="ring" id="ring2"></div><div id="msg">Gotowi?</div><div id="sub"></div>
+  <div class="center"><div class="ring" id="ring2"></div><div id="msg">Gotowi?</div><div id="sub"></div><div id="song"></div>
    <div class="bar" id="judge"></div></div>
   <div class="team t1" id="T1"></div>
  </div>
@@ -68,7 +69,7 @@ input,textarea{font:inherit;resize:vertical;background:#0c0c20;color:#fff;border
 
 <!-- Finał -->
 <div id="fin" class="hide" style="height:100vh;display:flex;flex-direction:column;padding:16px;gap:12px">
- <div class="top"><div class="info">FINAŁ 1 vs 1</div><h1 class="logo" style="font-size:clamp(24px,4vw,56px)">JAKA TO MELODIA?</h1><div style="min-width:4ch"></div></div>
+ <div class="top"><div class="info">FINAŁ 1 vs 1</div><h1 class="logo" style="font-size:clamp(16px,2.5vw,36px)">JAKA TO MELODIA?</h1><div style="min-width:4ch"></div></div>
  <div class="main"><div class="team t0" id="F0"></div><div class="center"><div class="ring" id="ring"></div><div id="fmsg" style="font-size:clamp(24px,3.2vw,48px);font-weight:900"></div><div id="fsub" style="font-size:clamp(16px,1.8vw,26px);opacity:.85"></div><div class="bar" id="fctl"></div></div><div class="team t1" id="F1"></div></div>
 </div>
 <!-- Dołączanie -->
@@ -129,7 +130,7 @@ function startGame(){if(!lib.length){$('serr').textContent='Dodaj przynajmniej j
 function showJoin(code){$('rc').textContent=code;for(const t of[0,1]){const u=`${location.origin}/p?r=${code}&t=${t+1}`;$('q'+t).src='/qr?text='+encodeURIComponent(u);$('l'+t).textContent=u}$('join').classList.remove('hide')}
 sock.on('connect',()=>{if(room)sock.emit('host:resume',room,()=>{})});
 sock.on('state',x=>{S=x;recvAt=Date.now();for(const t of[0,1])if(x.teams)$('q'+t+'n').textContent=x.teams[t].name;draw()});
-sock.on('cmd',c=>{if(c.type==='play')play(c.index,c.final);else if(c.type==='pause')pause();else if(c.type==='resume')resume()});
+sock.on('cmd',c=>{if(c.type==='play')play(c.index,c.final);else if(c.type==='pause')pause();else if(c.type==='resume')resume(c.stopAfter)});
 /* ---- odtwarzanie ---- */
 window.onYouTubeIframeAPIReady=function(){ytReady=true};
 function loadYT(){return new Promise(res=>{if(window.YT&&YT.Player){ytReady=true;return res(true)}
@@ -144,9 +145,11 @@ function play(i,fin){pause();const EB=fin?'host:fBegan':'host:began',EE=fin?'hos
   if(ytp){ytp.destroy();ytp=null}$('yt').innerHTML='<div id="ytp"></div>';
   ytp=new YT.Player('ytp',{width:220,height:220,videoId:cur.id,playerVars:{start:Math.floor(sp),autoplay:1,controls:0,playsinline:1,rel:0,enablejsapi:1,origin:location.origin},events:{...ev,onReady:e=>e.target.playVideo()}});
   setTimeout(()=>{if(!began&&loading()){ytErr=ytErr||'brak startu (autoodtwarzanie?)';emit(EE)}},12000)}}
-function pause(){$('au').onplaying=null;$('au').pause();try{ytp&&ytp.pauseVideo&&ytp.pauseVideo()}catch(e){}
+let revealT=null;
+function pause(){clearTimeout(revealT);$('au').onplaying=null;$('au').pause();try{ytp&&ytp.pauseVideo&&ytp.pauseVideo()}catch(e){}
  if(curFin&&curKey!=null&&cur){let t=0;try{t=cur.type==='file'?$('au').currentTime:ytp.getCurrentTime()}catch(e){}if(t>0)fpos[curKey]=t}}
-function resume(){if(cur?.type==='file')$('au').play();else try{ytp.playVideo()}catch(e){}}
+function resume(stopAfter){clearTimeout(revealT);if(cur?.type==='file')$('au').play().catch(()=>{});else try{ytp.playVideo()}catch(e){}
+ if(stopAfter!=null)revealT=setTimeout(pause,Math.max(0,stopAfter))}
 /* ---- rysowanie ---- */
 const TC=['#5aa0ff','#ff6b7e'];
 function route(){const ph=S.phase;$('game').classList.toggle('hide',ph!=='teams');$('fin').classList.toggle('hide',ph!=='final');$('end').classList.toggle('hide',!(ph==='teamsEnd'||ph==='end'));
@@ -165,6 +168,7 @@ function draw(){if(!S)return;route();if(S.phase!=='teams')return;
   else if(L.kind==='timeout'){m='⏱ CZAS MINĄŁ';sub='Nikt nie odpowiedział'}
   else{m='Runda przerwana';sub=L.kind==='error'?'Błąd odtwarzania'+(ytErr?' (kod: '+ytErr+')':'')+' – spróbuj kolejnej rundy':''}}
  if(L?.kind==='wrong'&&!L.final&&st==='playing'){sub=`${S.teams[L.team].name} odpowiedziała błędnie – szansa dla: ${S.teams[L.second].name}`}
+ $('song').innerHTML=st==='settled'&&(L?.kind==='correct'||L?.kind==='timeout'||(L?.kind==='wrong'&&L.final))&&cur&&!curFin?'🎵 '+esc(cur.title)+(cur.artist?'<small>'+esc(cur.artist)+'</small>':''):'';
  $('msg').textContent=m;$('msg').className=st==='answering'?'pulse':'';$('sub').textContent=sub;
  const a=st==='answering';$('judge').innerHTML=a?`<button class="ok big" onclick="judge(true)">POPRAWNA ODPOWIEDŹ</button><button class="no big" onclick="judge(false)">BŁĘDNA ODPOWIEDŹ</button>`:'';
  $('bStart').disabled=!(st==='idle'||st==='settled')||S.left===0&&false;$('bStop').disabled=!(st==='playing'||st==='loading');
