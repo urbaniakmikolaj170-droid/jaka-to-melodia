@@ -53,14 +53,15 @@ function buzz(room, team, now) {
 function judge(room, correct, player, now) {
   const r = room.round; if (!r || r.state !== 'answering') return err('bad_state');
   const { team, pts: p, at } = r.answering;
+  const reveal = Math.max(0, ROUND_MS - (at - r.t0)); // ile z 10 s zostało w chwili zgłoszenia
   if (correct) {
     if (!Number.isInteger(player) || player < 0 || player >= room.size) return err('no_player');
     room.teams[team].players[player].score += p;
     r.state = 'settled'; r.answering = null;
-    room.last = { kind: 'correct', team, player, pts: p }; return { settled: true };
+    room.last = { kind: 'correct', team, player, pts: p }; return { settled: true, reveal };
   }
   r.tried.push(team); r.answering = null;
-  if (r.tried.length >= 2) { r.state = 'settled'; room.last = { kind: 'wrong', team, final: true }; return { settled: true }; }
+  if (r.tried.length >= 2) { r.state = 'settled'; room.last = { kind: 'wrong', team, final: true }; return { settled: true, reveal }; }
   r.state = 'playing'; r.t0 += now - at; // zegar stoi, gdy drużyna odpowiada
   room.last = { kind: 'wrong', team, final: false, second: 1 - team };
   return { settled: false, second: 1 - team };

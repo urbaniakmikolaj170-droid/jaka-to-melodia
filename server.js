@@ -84,7 +84,10 @@ io.on('connection', socket => {
   hostCmd('host:stop', room => { const r = E.abort(room, 'stopped'); if (!r.error) io.to(room.code + ':host').emit('cmd', { type: 'pause' }); return r; });
   hostCmd('host:judge', (room, { correct, player } = {}) => {
     const r = E.judge(room, !!correct, player, now());
-    if (!r.error) io.to(room.code + ':host').emit('cmd', { type: r.settled ? 'pause' : 'resume' });
+    if (!r.error) {
+      if (r.reveal !== undefined) io.to(room.code + ':host').emit('cmd', { type: 'resume', stopAfter: r.reveal }); // dograj do końca 10 s
+      else io.to(room.code + ':host').emit('cmd', { type: r.settled ? 'pause' : 'resume' });
+    }
     return r;
   });
   const H = room => io.to(room.code + ':host'), pauseH = room => H(room).emit('cmd', { type: 'pause' });
